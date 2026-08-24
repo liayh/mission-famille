@@ -240,6 +240,8 @@ body[data-theme="royaume"] .badge-label{color:var(--rk-wood-dark); font-family:v
 body[data-theme="royaume"] .stat-nums strong{color:var(--rk-gold);}
 body[data-theme="royaume"] .stat-nums span{color:#f6e7bf;}
 body[data-theme="royaume"] .stat-bar{background:linear-gradient(180deg, var(--rk-gold-deep), var(--rk-gold));}
+body[data-theme="royaume"] .stat-bar-current{background:linear-gradient(180deg, var(--rk-gold), #ffe28a);}
+body[data-theme="royaume"] .stat-val{color:#f6e7bf;}
 body[data-theme="royaume"] .stat-card .rname{color:#ffe28a; text-shadow:0 1px 0 rgba(0,0,0,.4);}
 body[data-theme="royaume"] .stat-card .rmeta{color:#f6e7bf;}
 body[data-theme="royaume"] .sibling-name{color:#ffe28a; text-shadow:0 1px 0 rgba(0,0,0,.4);}
@@ -267,15 +269,22 @@ body[data-theme]:not([data-theme="royaume"]) .child-points{color:var(--theme-acc
 body[data-theme]:not([data-theme="royaume"]) .add-child-tab{border-color:var(--theme-border); color:var(--theme-muted);}
 body[data-theme]:not([data-theme="royaume"]) .empty-state,
 body[data-theme]:not([data-theme="royaume"]) .calendar-panel,
-body[data-theme]:not([data-theme="royaume"]) .history-strip{background:var(--theme-surface); border-color:var(--theme-border);}
+body[data-theme]:not([data-theme="royaume"]) .history-strip,
+body[data-theme]:not([data-theme="royaume"]) .stat-card{background:var(--theme-surface); border-color:var(--theme-border);}
 body[data-theme]:not([data-theme="royaume"]) .calendar-head h2,
-body[data-theme]:not([data-theme="royaume"]) .history-strip h3{color:var(--theme-text);}
+body[data-theme]:not([data-theme="royaume"]) .history-strip h3,
+body[data-theme]:not([data-theme="royaume"]) .stat-card .rname{color:var(--theme-text);}
 body[data-theme]:not([data-theme="royaume"]) .calendar-child,
 body[data-theme]:not([data-theme="royaume"]) .calendar-weekdays,
 body[data-theme]:not([data-theme="royaume"]) .calendar-legend,
 body[data-theme]:not([data-theme="royaume"]) .history-empty,
-body[data-theme]:not([data-theme="royaume"]) .history-item{color:var(--theme-muted);}
+body[data-theme]:not([data-theme="royaume"]) .history-item,
+body[data-theme]:not([data-theme="royaume"]) .stat-card .rmeta,
+body[data-theme]:not([data-theme="royaume"]) .stat-nums span,
+body[data-theme]:not([data-theme="royaume"]) .stat-val{color:var(--theme-muted);}
 body[data-theme]:not([data-theme="royaume"]) .calendar-nav{color:var(--theme-accent);}
+body[data-theme]:not([data-theme="royaume"]) .stat-nums strong{color:var(--theme-accent);}
+body[data-theme]:not([data-theme="royaume"]) .stat-bar-current{background:var(--theme-accent);}
 body[data-theme]:not([data-theme="royaume"]) .calendar-day{border-color:var(--theme-border); color:var(--theme-text);}
 body[data-theme]:not([data-theme="royaume"]) .calendar-day.complete{background:rgba(127,176,105,.22);}
 body[data-theme]:not([data-theme="royaume"]) .calendar-day.partial{background:rgba(242,184,75,.2);}
@@ -446,12 +455,17 @@ body[data-theme]:not([data-theme="royaume"]) .footer-note{color:var(--theme-mute
 
 /* ---------- stats parent ---------- */
 .stat-card{background:var(--ink-800); border:2px solid var(--ink-600); border-radius:var(--radius-md); padding:14px 16px; margin-bottom:14px;}
+.stat-card .rname{color:var(--paper);}
+.stat-card .rmeta{color:var(--paper-dim);}
 .stat-head{display:flex; align-items:center; gap:10px; margin-bottom:10px;}
 .stat-nums{display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; text-align:center;}
 .stat-nums strong{display:block; font-family:var(--font-mono); font-size:16px; color:var(--gold);}
 .stat-nums span{display:block; font-size:10px; color:var(--paper-dim); text-transform:uppercase; letter-spacing:.4px;}
-.stat-chart{display:flex; align-items:flex-end; gap:4px; height:60px; margin-top:6px;}
-.stat-bar{flex:1; background:var(--gold-dim); border-radius:3px 3px 0 0; min-height:3px;}
+.stat-chart{display:flex; align-items:flex-end; gap:4px; height:74px; margin-top:6px;}
+.stat-col{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; gap:3px; min-width:0;}
+.stat-val{font-size:9px; font-family:var(--font-mono); color:var(--paper-dim); line-height:1;}
+.stat-bar{width:100%; background:var(--gold-dim); border-radius:3px 3px 0 0; min-height:3px;}
+.stat-bar-current{background:var(--gold);}
 
 /* ---------- roue de la chance ---------- */
 .wheel-emoji{font-size:64px; text-align:center; margin:14px 0; transition:transform .3s ease;}
