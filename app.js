@@ -2608,7 +2608,15 @@ function statsSettingsHtml(){
     const li = childLevelInfo(c);
     const weekly = weeklyPointsSeries(c.id, 8);
     const max = Math.max(1, ...weekly);
-    const bars = weekly.map((v, i) => `<div class="stat-bar" style="height:${Math.max(3, Math.round((v/max)*100))}%;" title="${i === weekly.length-1 ? 'Cette semaine' : 'Il y a ' + (weekly.length-1-i) + ' semaine(s)'} : ${v} pts"></div>`).join('');
+    const bars = weekly.map((v, i) => {
+      const isCurrent = i === weekly.length - 1;
+      const label = isCurrent ? 'Cette semaine' : `Il y a ${weekly.length - 1 - i} semaine(s)`;
+      const barHeight = v === 0 ? 0 : Math.max(3, Math.round((v / max) * 54));
+      return `<div class="stat-col" title="${label} : ${v} pts">
+        <span class="stat-val">${v}</span>
+        <div class="stat-bar${isCurrent ? ' stat-bar-current' : ''}" style="height:${barHeight}px;"></div>
+      </div>`;
+    }).join('');
     const badgesUnlocked = BADGES.filter(b => b.check(c.id)).length;
     return `
     <div class="stat-card">
