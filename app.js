@@ -7,10 +7,6 @@
    Le code PIN parent est haché en SHA-256 avant stockage.
    ========================================================================== */
 
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
-import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
-
 const STORAGE_KEY = 'missionFamilleData_v1';
 const SESSION_KEY = 'missionFamilleAdminUnlocked';
 
@@ -435,6 +431,34 @@ let firebaseApp = null;
 let firestoreDb = null;
 let familyDocRef = null;
 let familyUnsubscribe = null;
+let firebaseModulesPromise = null;
+
+function getFirebaseModules(){
+  if (!firebaseModulesPromise){
+    firebaseModulesPromise = Promise.all([
+      import("https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js"),
+      import("https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js"),
+      import("https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js"),
+    ]).then(([appModule, authModule, firestoreModule]) => ({
+      initializeApp: appModule.initializeApp,
+      getAuth: authModule.getAuth,
+      signInAnonymously: authModule.signInAnonymously,
+      onAuthStateChanged: authModule.onAuthStateChanged,
+      getFirestore: firestoreModule.getFirestore,
+      initializeFirestore: firestoreModule.initializeFirestore,
+      persistentLocalCache: firestoreModule.persistentLocalCache,
+      persistentMultipleTabManager: firestoreModule.persistentMultipleTabManager,
+      doc: firestoreModule.doc,
+      getDoc: firestoreModule.getDoc,
+      setDoc: firestoreModule.setDoc,
+      onSnapshot: firestoreModule.onSnapshot,
+    })).catch(error => {
+      firebaseModulesPromise = null;
+      throw error;
+    });
+  }
+  return firebaseModulesPromise;
+}
 
 function getFamilyCode(){
   return localStorage.getItem(FAMILY_CODE_KEY);
@@ -446,16 +470,30 @@ function generateFamilyCode(){
   return Array.from(bytes, b => FAMILY_CODE_CHARSET[b % FAMILY_CODE_CHARSET.length]).join('');
 }
 
-function getFirestoreDb(){
-  if (!firebaseApp){
-    firebaseApp = initializeApp(firebaseConfig);
-    firestoreDb = getFirestore(firebaseApp);
+async function getFirestoreDb(){
+  const { initializeApp, getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } = await getFirebaseModules();
+  if (!firebaseApp) firebaseApp = initializeApp(firebaseConfig);
+  if (!firestoreDb){
+    // Cache local persistant (IndexedDB) : les écritures faites hors-ligne ou avec une
+    // connexion instable (wifi coupé, 4G faible) restent en file d'attente et repartent
+    // automatiquement à la reconnexion, même si l'app a été fermée entre-temps — sans ça,
+    // une modification faite dans ces conditions pouvait silencieusement ne jamais atteindre
+    // les autres téléphones de la famille.
+    try {
+      firestoreDb = initializeFirestore(firebaseApp, {
+        localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+      });
+    } catch (e) {
+      firestoreDb = getFirestore(firebaseApp);
+    }
   }
   return firestoreDb;
 }
 
-function ensureSignedIn(){
-  const auth = getAuth(firebaseApp || initializeApp(firebaseConfig));
+async function ensureSignedIn(){
+  const { initializeApp, getAuth, signInAnonymously, onAuthStateChanged } = await getFirebaseModules();
+  if (!firebaseApp) firebaseApp = initializeApp(firebaseConfig);
+  const auth = getAuth(firebaseApp);
   if (auth.currentUser) return Promise.resolve(auth.currentUser);
   return signInAnonymously(auth).then(() => new Promise((resolve, reject) => {
     const unsub = onAuthStateChanged(auth, user => {
@@ -464,8 +502,9 @@ function ensureSignedIn(){
   }));
 }
 
-function subscribeToFamily(code){
-  const db = getFirestoreDb();
+async function subscribeToFamily(code){
+  const { doc, onSnapshot } = await getFirebaseModules();
+  const db = await getFirestoreDb();
   familyDocRef = doc(db, 'families', code);
   if (familyUnsubscribe) familyUnsubscribe();
   familyUnsubscribe = onSnapshot(familyDocRef, (snapshot) => {
@@ -489,11 +528,12 @@ async function createFamily(){
   try {
     await ensureSignedIn();
     const code = generateFamilyCode();
-    const db = getFirestoreDb();
+    const { doc, setDoc } = await getFirebaseModules();
+    const db = await getFirestoreDb();
     const ref = doc(db, 'families', code);
     await setDoc(ref, state);
     localStorage.setItem(FAMILY_CODE_KEY, code);
-    subscribeToFamily(code);
+    await subscribeToFamily(code);
     return code;
   } catch (err){
     console.error(err);
@@ -505,12 +545,13 @@ async function createFamily(){
 async function joinFamily(code){
   try {
     await ensureSignedIn();
-    const db = getFirestoreDb();
+    const { doc, getDoc } = await getFirebaseModules();
+    const db = await getFirestoreDb();
     const ref = doc(db, 'families', code);
     const snap = await getDoc(ref);
     if (!snap.exists()) return false;
     localStorage.setItem(FAMILY_CODE_KEY, code);
-    subscribeToFamily(code);
+    await subscribeToFamily(code);
     return true;
   } catch (err){
     console.error(err);
@@ -744,7 +785,13 @@ function loadData(){
 function saveData(){
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   if (familyDocRef){
-    setDoc(familyDocRef, state).catch(err => console.error('Erreur de sauvegarde cloud', err));
+    const cloudState = JSON.parse(JSON.stringify(state));
+    getFirebaseModules()
+      .then(({ setDoc }) => setDoc(familyDocRef, cloudState))
+      .catch(err => {
+        console.error('Erreur de sauvegarde cloud', err);
+        showToast('Échec de synchronisation, nouvel essai dès que possible', '⚠️');
+      });
   }
 }
 
