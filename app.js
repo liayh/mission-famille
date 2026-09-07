@@ -445,6 +445,9 @@ function getFirebaseModules(){
       signInAnonymously: authModule.signInAnonymously,
       onAuthStateChanged: authModule.onAuthStateChanged,
       getFirestore: firestoreModule.getFirestore,
+      initializeFirestore: firestoreModule.initializeFirestore,
+      persistentLocalCache: firestoreModule.persistentLocalCache,
+      persistentMultipleTabManager: firestoreModule.persistentMultipleTabManager,
       doc: firestoreModule.doc,
       getDoc: firestoreModule.getDoc,
       setDoc: firestoreModule.setDoc,
@@ -468,9 +471,22 @@ function generateFamilyCode(){
 }
 
 async function getFirestoreDb(){
-  const { initializeApp, getFirestore } = await getFirebaseModules();
+  const { initializeApp, getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } = await getFirebaseModules();
   if (!firebaseApp) firebaseApp = initializeApp(firebaseConfig);
-  if (!firestoreDb) firestoreDb = getFirestore(firebaseApp);
+  if (!firestoreDb){
+    // Cache local persistant (IndexedDB) : les écritures faites hors-ligne ou avec une
+    // connexion instable (wifi coupé, 4G faible) restent en file d'attente et repartent
+    // automatiquement à la reconnexion, même si l'app a été fermée entre-temps — sans ça,
+    // une modification faite dans ces conditions pouvait silencieusement ne jamais atteindre
+    // les autres téléphones de la famille.
+    try {
+      firestoreDb = initializeFirestore(firebaseApp, {
+        localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+      });
+    } catch (e) {
+      firestoreDb = getFirestore(firebaseApp);
+    }
+  }
   return firestoreDb;
 }
 
@@ -772,7 +788,10 @@ function saveData(){
     const cloudState = JSON.parse(JSON.stringify(state));
     getFirebaseModules()
       .then(({ setDoc }) => setDoc(familyDocRef, cloudState))
-      .catch(err => console.error('Erreur de sauvegarde cloud', err));
+      .catch(err => {
+        console.error('Erreur de sauvegarde cloud', err);
+        showToast('Échec de synchronisation, nouvel essai dès que possible', '⚠️');
+      });
   }
 }
 
